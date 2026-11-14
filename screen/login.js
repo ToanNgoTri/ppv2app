@@ -1,6 +1,6 @@
 // Login.js
 import 'react-native-url-polyfill/auto';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   TouchableOpacity,
   Text,
@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from './lib.js';
+import { getBoundAccount, bindAccount } from '../utils/deviceAccount';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -22,7 +23,19 @@ export function Login() {
   const [loadingLogin, setLoadingLogin] = useState(false);
   const [loadingSignup, setLoadingSignup] = useState(false);
 
+  // Tài khoản đã gắn với máy (null = máy mới, cho phép đăng ký/đăng nhập tự do)
+  const [bound, setBound] = useState(null);
+
   const navigation = useNavigation();
+
+  useEffect(() => {
+    getBoundAccount().then(acc => {
+      if (acc) {
+        setBound(acc);
+        setEmail(acc.email);
+      }
+    });
+  }, []);
 
   // 🔧 FIX: Bỏ onAuthStateChange ở đây hoàn toàn
   //    Session check đã được xử lý ở StackNavigator (initialRouteName)
@@ -31,8 +44,20 @@ export function Login() {
   async function signIn() {
     try {
       setLoadingLogin(true);
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const acc = await getBoundAccount();
+      if (acc && email.trim().toLowerCase() !== acc.email) {
+        throw new Error(`Máy này chỉ dùng được tài khoản ${acc.email}`);
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
       if (error) throw error;
+      if (acc && data?.user?.id !== acc.id) {
+        await supabase.auth.signOut({ scope: 'local' });
+        throw new Error(`Máy này chỉ dùng được tài khoản ${acc.email}`);
+      }
+      await bindAccount(data.user);
 
       // Navigate sau khi login thành công — navigator đã mount sẵn rồi nên an toàn
       try {
@@ -59,6 +84,9 @@ export function Login() {
   async function signUp() {
     try {
       setLoadingSignup(true);
+      if (await getBoundAccount()) {
+        throw new Error('Máy này đã gắn với một tài khoản, không thể đăng ký thêm');
+      }
       const { error } = await supabase.auth.signUp({ email, password });
       if (error) throw error;
       Alert.alert('Thông báo', 'Kiểm tra email để xác nhận đăng ký');
@@ -100,6 +128,7 @@ export function Login() {
             value={email}
             onChangeText={setEmail}
             placeholderTextColor="gray"
+            editable={!bound}
           />
 
           <TextInput
@@ -124,17 +153,19 @@ export function Login() {
             )}
           </TouchableOpacity>
 
-          <TouchableOpacity
-            style={[styles.button, styles.secondary]}
-            onPress={signUp}
-            disabled={loadingLogin || loadingSignup}
-          >
-            {loadingSignup ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.buttonText}>Đăng ký</Text>
-            )}
-          </TouchableOpacity>
+          {!bound && (
+            <TouchableOpacity
+              style={[styles.button, styles.secondary]}
+              onPress={signUp}
+              disabled={loadingLogin || loadingSignup}
+            >
+              {loadingSignup ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.buttonText}>Đăng ký</Text>
+              )}
+            </TouchableOpacity>
+          )}
         </ImageBackground>
       </TouchableOpacity>
     </KeyboardAvoidingView>

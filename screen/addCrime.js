@@ -15,6 +15,7 @@ import {
 import { useRoute } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from './lib.js';
+import { reindexFace } from '../utils/faceApi';
 import { decode } from 'base64-arraybuffer';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -167,6 +168,7 @@ export function AddCrime() {
         });
 
       if (error) throw error;
+      reindexFace(form.CCCD, imageURL); // cập nhật dữ liệu nhận diện khuôn mặt
 
       // Lấy URL public nếu bucket public
       // const url = supabase.storage.from(bucketName).getPublicUrl(fileName);

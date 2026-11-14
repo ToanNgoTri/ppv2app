@@ -17,6 +17,8 @@ import { supabase } from './lib.js';
 import { useNetInfo } from '@react-native-community/netinfo';
 
 import MicButton from './component/MicButton.js';
+import { useFormUndo, onlyInputsChanged } from '../utils/useFormUndo';
+import HistoryButtons from './component/HistoryButtons.js';
 
 // Cột boolean: ô điều kiện là hai nút bấm true/false thay vì ô gõ chữ.
 // Nhãn hiển thị cho từng trạng thái.
@@ -253,7 +255,37 @@ function PopulationSearch({ table, mode, onChangeMode, listRef }) {
       </TouchableOpacity>
     );
   }
-async function pushToSearch() {
+  const searchSeq = useRef(0);
+  const currentSnapshot = () => ({
+    titles: [titleFilter1, titleFilter2, titleFilter3],
+    inputs: [input1, input2, input3],
+    visible: visibleFilters,
+  });
+
+  // Đặt lại ô lọc theo snapshot (không tìm).
+  function applySnapshot(snap) {
+    setTitleFilter1(snap.titles[0]);
+    setTitleFilter2(snap.titles[1]);
+    setTitleFilter3(snap.titles[2]);
+    setInput1(snap.inputs[0]);
+    setInput2(snap.inputs[1]);
+    setInput3(snap.inputs[2]);
+    setVisibleFilters(snap.visible);
+    setResetKey(prev => prev + 1);
+  }
+
+  // Nút ◀ ▶: hoàn tác / làm lại thao tác trên ô nhập và thêm/bớt trường.
+  const undo = useFormUndo(currentSnapshot(), applySnapshot, {
+    isTyping: onlyInputsChanged,
+  });
+
+async function pushToSearch(snap = currentSnapshot()) {
+  // Tìm theo snapshot truyền vào (không đọc state) để lúc vừa điền bộ lọc từ
+  // nơi khác (vd. màn Nhận diện) tìm đúng giá trị mới, không phải state cũ.
+  const [titleFilter1, titleFilter2, titleFilter3] = snap.titles;
+  const [input1, input2, input3] = snap.inputs;
+  const seq = ++searchSeq.current;
+
   flatListRef.current?.scrollToOffset({ offset: 0 });
 
   Keyboard.dismiss();
@@ -322,6 +354,9 @@ async function pushToSearch() {
     all = all.concat(batch);
     if (batch.length < PAGE) break; // hết dữ liệu
   }
+
+  // Đã có lần tìm mới hơn (bấm Tìm liên tục) → bỏ kết quả cũ này.
+  if (seq !== searchSeq.current) return;
 
   // Nhân khẩu còn lên đầu, đã xóa xuống cuối. Sắp sau khi gom đủ các trang
   // (sort ổn định nên thứ tự trong mỗi nhóm giữ nguyên).
@@ -688,11 +723,20 @@ async function pushToSearch() {
 
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={{ color: '#fff', fontSize: 14 }}>
-              Số lượng kết quả:{' '}
+              Kết quả:{' '}
               <Text style={{ fontWeight: 'bold' }}>{searchResult.length}</Text>
             </Text>
           </View>
 
+          <HistoryButtons
+            canBack={undo.canUndo}
+            canForward={undo.canRedo}
+            onBack={undo.undo}
+            onForward={undo.redo}
+            color="#00695c"
+            size={32}
+            style={{ marginLeft: 0, marginRight: 8 }}
+          />
           <TouchableOpacity
             style={{
               backgroundColor: '#00b894',

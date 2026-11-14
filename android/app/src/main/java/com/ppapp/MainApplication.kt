@@ -6,6 +6,7 @@ import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import com.ppapp.face.FaceRecognizerPackage
 import com.ppapp.sharedfile.SharedFilePackage
 import com.ppapp.speech.SpeechRecognizerPackage
 
@@ -22,6 +23,7 @@ class MainApplication : Application(), ReactApplication {
           add(SpeechRecognizerPackage())
           // Module nhận tệp chia sẻ từ Zalo cũng nằm trong app, phải thêm tay.
           add(SharedFilePackage())
+          add(FaceRecognizerPackage())
         },
     )
   }

@@ -81,3 +81,8 @@ scripts/out/
 # JVM crash logs
 hs_err_pid*.log
 replay_pid*.log
+
+# face-server (Python)
+face-server/.venv/
+face-server/.env
+__pycache__/

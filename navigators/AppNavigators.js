@@ -14,8 +14,11 @@ import { CropImage } from '../screen/component/CropImage';
 import { Login } from '../screen/login';
 import { SplashScreen } from '../screen/SplashScreen';
 import { DutySchedule } from '../screen/dutySchedule';
+import { FaceSearch } from '../screen/faceSearch';
 import { useIncomingDutyFile } from '../utils/useIncomingDutyFile';
 import { supabase } from '../screen/lib.js';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getBoundAccount, bindAccount } from '../utils/deviceAccount';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -184,8 +187,9 @@ export function AppNavigators() {
 
 // ================================
 // Stack Navigator
-// 🔧 FIX: Check session ở đây thay vì trong Login
+// Check session ở đây thay vì trong Login
 //    → tránh navigation.reset() khi navigator chưa mount xong
+//    Mất mạng không quay về Login (xem utils/deviceAccount.js)
 // ================================
 const StackNavigator = () => {
   const [initialRoute, setInitialRoute] = useState(null); // null = đang check
@@ -193,31 +197,51 @@ const StackNavigator = () => {
 
   useEffect(() => {
     let mounted = true;
+    let decided = false;
+    const decide = route => {
+      if (!mounted || decided) return;
+      decided = true;
+      setInitialRoute(route);
+      setIsSplashVisible(false);
+    };
 
-    // Fallback: nếu getSession treo (mạng chập chờn lúc refresh token),
-    // sau 8s vẫn cho vào Login thay vì kẹt màn hình trắng.
+    // Không kiểm tra được phiên (mất mạng, refresh token treo/lỗi) KHÔNG được
+    // đẩy về Login: ở Login có nút Đăng ký, đối tượng có thể lợi dụng để tạo
+    // tài khoản khác trên máy. Nếu máy đã gắn tài khoản hoặc còn phiên lưu
+    // trong máy thì vào thẳng app; supabase giữ nguyên phiên khi lỗi mạng và
+    // tự refresh khi có mạng lại.
+    const fallback = async () => {
+      const bound = await getBoundAccount();
+      let stored = null;
+      try {
+        stored = await AsyncStorage.getItem(
+          supabase.auth.storageKey || 'sb-cppilyhbusukcmrwpvfc-auth-token',
+        );
+      } catch {}
+      decide(bound || stored ? 'HomeStack' : 'Login');
+    };
+
     const timeout = setTimeout(() => {
-      if (mounted) {
-        console.warn('Session check timeout - defaulting to Login');
-        setInitialRoute(prev => (prev === null ? 'Login' : prev));
-        setIsSplashVisible(false);
-      }
+      console.warn('Session check timeout');
+      fallback();
     }, 8000);
 
     supabase.auth
       .getSession()
-      .then(({ data: { session } }) => {
-        if (mounted) {
-          setInitialRoute(session ? 'HomeStack' : 'Login');
-          setIsSplashVisible(false);
+      .then(({ data: { session }, error }) => {
+        if (session) {
+          // Bản cài cũ đã đăng nhập trước khi có cơ chế gắn máy → gắn luôn.
+          bindAccount(session.user).catch(() => {});
+          decide('HomeStack');
+        } else if (error) {
+          fallback();
+        } else {
+          decide('Login');
         }
       })
       .catch(err => {
         console.error('getSession failed:', err);
-        if (mounted) {
-          setInitialRoute('Login');
-          setIsSplashVisible(false);
-        }
+        fallback();
       })
       .finally(() => clearTimeout(timeout));
 
@@ -271,6 +295,17 @@ const StackNavigator = () => {
           headerTitleAlign: 'center',
           animation: 'simple_push',
           headerTitle: 'Sửa đối tượng',
+          headerBackTitle: 'Quay lại',
+          headerTintColor: 'white',
+        }}
+      />
+      <Stack.Screen
+        name="faceSearch"
+        component={FaceSearch}
+        options={{
+          headerTitleAlign: 'center',
+          animation: 'simple_push',
+          headerTitle: 'Nhận diện khuôn mặt',
           headerBackTitle: 'Quay lại',
           headerTintColor: 'white',
         }}

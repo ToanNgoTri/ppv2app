@@ -323,6 +323,21 @@ export function CameraComponent() {
                   <View style={{ flex: 1 }} />
                 </View>
               )}
+              {/* Mở từ nút giữa thanh tab (chế độ quét QR): thêm lối vào nhận diện mặt */}
+              {!route.params && (
+                <View style={styles.bottomBar}>
+                  <View style={{ flex: 1, alignItems: 'center' }}>
+                    <TouchableOpacity
+                      style={styles.faceButton}
+                      onPress={() => navigation.replace('faceSearch')}
+                    >
+                      <Text style={{ color: '#fff', fontWeight: 'bold' }}>
+                        👤 Nhận diện khuôn mặt
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </>
           ) : (
             <View style={styles.preview}>
@@ -415,6 +430,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 30,
+  },
+  faceButton: {
+    backgroundColor: 'rgba(0, 200, 83, 0.9)',
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+    borderRadius: 24,
   },
   galleryButton: {
     backgroundColor: '#888',

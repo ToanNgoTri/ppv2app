@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import { supabase } from './lib.js';
+import { reindexFace } from '../utils/faceApi';
 import { decode } from 'base64-arraybuffer';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -165,6 +166,7 @@ export function EditCrime() {
         });
 
       if (error) throw error;
+      reindexFace(form.CCCD, imageURL); // cập nhật dữ liệu nhận diện khuôn mặt
     } catch (err) {
       console.error('Upload failed:', err);
     }

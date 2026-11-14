@@ -15,8 +15,11 @@ import {
 import { useNetInfo } from '@react-native-community/netinfo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from './lib.js';
+import { useRoute } from '@react-navigation/native';
 import { Item } from './component/itemCrime.js';
 import MicButton from './component/MicButton.js';
+import { useFormUndo, onlyInputsChanged } from '../utils/useFormUndo';
+import HistoryButtons from './component/HistoryButtons.js';
 import {
   KeyboardAwareScrollView,
   KeyboardAwareFlatList,
@@ -53,7 +56,56 @@ export function Crime() {
 
   const insets = useSafeAreaInsets(); // lất chiều cao để manu top iphone
 
-  async function pushToSearch() {
+  const searchSeq = useRef(0);
+  const currentSnapshot = () => ({
+    titles: [titleFilter1, titleFilter2, titleFilter3],
+    inputs: [input1, input2, input3],
+    flags,
+    visible: visibleFilters,
+  });
+
+  // Đặt lại ô lọc theo snapshot (không tìm).
+  function applySnapshot(snap) {
+    setTitleFilter1(snap.titles[0]);
+    setTitleFilter2(snap.titles[1]);
+    setTitleFilter3(snap.titles[2]);
+    setInput1(snap.inputs[0]);
+    setInput2(snap.inputs[1]);
+    setInput3(snap.inputs[2]);
+    setFlags(snap.flags);
+    setVisibleFilters(snap.visible);
+    setResetDropdownKey(prev => prev + 1);
+  }
+
+  // Nút ◀ ▶: hoàn tác / làm lại thao tác trên ô nhập và thêm/bớt trường.
+  const undo = useFormUndo(currentSnapshot(), applySnapshot, {
+    isTyping: onlyInputsChanged,
+  });
+
+  // Từ màn Nhận diện khuôn mặt bấm vào một đối tượng → tìm theo CCCD đó.
+  const route = useRoute();
+  useEffect(() => {
+    const cccd = route.params?.cccd;
+    if (!cccd) return;
+    const snap = {
+      titles: ['CCCD', 'HOTEN', 'HOTEN'],
+      inputs: [cccd, '', ''],
+      flags: { ANNINH: false, MATUY: false, TUTHA: false, THACD: false, TREHU: false },
+      visible: 1,
+    };
+    applySnapshot(snap);
+    pushToSearch(snap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.params?.at]);
+
+  async function pushToSearch(snap = currentSnapshot()) {
+    // Tìm theo snapshot truyền vào (không đọc state) để lúc vừa điền bộ lọc từ
+    // nơi khác (vd. màn Nhận diện) tìm đúng giá trị mới, không phải state cũ.
+    const [titleFilter1, titleFilter2, titleFilter3] = snap.titles;
+    const [input1, input2, input3] = snap.inputs;
+    const flags = snap.flags;
+    const seq = ++searchSeq.current;
+
     global.SearchCrimeRef &&  global.SearchCrimeRef.scrollToPosition(0, 0);
     console.log('search');
     
@@ -149,6 +201,8 @@ export function Crime() {
       if (batch.length < PAGE) break; // hết dữ liệu
     }
 
+    // Đã có lần tìm mới hơn (bấm Tìm liên tục) → bỏ kết quả cũ này.
+    if (seq !== searchSeq.current) return;
     setSearchResult(all);
     setLoading(false);
     console.log('Search result:', all.length);
@@ -421,13 +475,20 @@ export function Crime() {
               );
             })}
 
-            {/* Phân loại đối tượng */}
+            {/* Phân loại đối tượng + nút hoàn tác/làm lại */}
             <View
               style={{
                 flexDirection: 'row',
+                alignItems: 'flex-start',
+                marginBottom: 7,
+              }}
+            >
+            <View
+              style={{
+                flex: 1,
+                flexDirection: 'row',
                 flexWrap: 'wrap',
                 gap: 6,
-                marginBottom: 7,
               }}
             >
               {Object.keys(FLAG_LABELS).map(field => {
@@ -462,6 +523,14 @@ export function Crime() {
                   </TouchableOpacity>
                 );
               })}
+            </View>
+            <HistoryButtons
+              canBack={undo.canUndo}
+              canForward={undo.canRedo}
+              onBack={undo.undo}
+              onForward={undo.redo}
+              color="#aaaf07"
+            />
             </View>
 
             {/* Hàng dưới cùng */}
