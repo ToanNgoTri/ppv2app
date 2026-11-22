@@ -12,21 +12,26 @@ import {
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
+  Image,
+  View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { supabase } from './lib.js';
 import { getBoundAccount, bindAccount } from '../utils/deviceAccount';
+import { dangNhapGoogle, dangXuatGoogle } from '../utils/googleDangNhap';
 
 export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loadingLogin, setLoadingLogin] = useState(false);
   const [loadingSignup, setLoadingSignup] = useState(false);
+  const [loadingGoogle, setLoadingGoogle] = useState(false);
 
   // Tài khoản đã gắn với máy (null = máy mới, cho phép đăng ký/đăng nhập tự do)
   const [bound, setBound] = useState(null);
 
   const navigation = useNavigation();
+  const dangBan = loadingLogin || loadingSignup || loadingGoogle;
 
   useEffect(() => {
     getBoundAccount().then(acc => {
@@ -78,6 +83,28 @@ export function Login() {
       );
     } finally {
       setLoadingLogin(false);
+    }
+  }
+
+  // Google (Gmail): cùng email với tài khoản đã có → Supabase gộp về đúng
+  // tài khoản đó. Máy đã gắn chỉ nhận đúng tài khoản đã gắn.
+  async function signInGoogle() {
+    try {
+      setLoadingGoogle(true);
+      const user = await dangNhapGoogle();
+      if (!user) return; // bấm huỷ
+      const acc = await getBoundAccount();
+      if (acc && user.id !== acc.id) {
+        await supabase.auth.signOut({ scope: 'local' });
+        await dangXuatGoogle();
+        throw new Error(`Máy này chỉ dùng được tài khoản ${acc.email}`);
+      }
+      await bindAccount(user);
+      navigation.reset({ index: 0, routes: [{ name: 'HomeStack' }] });
+    } catch (err) {
+      Alert.alert('Lỗi đăng nhập Google', err.message);
+    } finally {
+      setLoadingGoogle(false);
     }
   }
 
@@ -144,7 +171,7 @@ export function Login() {
           <TouchableOpacity
             style={styles.button}
             onPress={signIn}
-            disabled={loadingLogin || loadingSignup}
+            disabled={dangBan}
           >
             {loadingLogin ? (
               <ActivityIndicator color="#fff" />
@@ -153,11 +180,29 @@ export function Login() {
             )}
           </TouchableOpacity>
 
+          <TouchableOpacity
+            style={[styles.button, styles.google]}
+            onPress={signInGoogle}
+            disabled={dangBan}
+          >
+            {loadingGoogle ? (
+              <ActivityIndicator color="#333" />
+            ) : (
+              <View style={styles.googleRow}>
+                <Image
+                  source={require('../asset/google-g.png')}
+                  style={styles.googleIcon}
+                />
+                <Text style={styles.googleText}>Đăng nhập bằng Google</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
           {!bound && (
             <TouchableOpacity
               style={[styles.button, styles.secondary]}
               onPress={signUp}
-              disabled={loadingLogin || loadingSignup}
+              disabled={dangBan}
             >
               {loadingSignup ? (
                 <ActivityIndicator color="#fff" />
@@ -204,5 +249,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   secondary: { backgroundColor: '#444' },
+  google: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dadce0' },
+  googleText: { color: '#333', fontWeight: '600' },
+  googleRow: { flexDirection: 'row', alignItems: 'center' },
+  googleIcon: { width: 20, height: 20, marginRight: 10 },
   buttonText: { color: '#fff', fontWeight: '600' },
 });

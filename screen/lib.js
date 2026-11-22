@@ -11,6 +11,12 @@ const supabase = createClient(NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUB
 });
 export { supabase }
 
+// Đăng nhập Google (utils/googleDangNhap.js): Client ID loại "Web application"
+// trên Google Cloud Console, dạng xxxx.apps.googleusercontent.com. Để trống =
+// nút Google báo chưa cấu hình. Cùng Client ID đó dán vào Supabase → Auth →
+// Providers → Google.
+export const GOOGLE_WEB_CLIENT_ID = '';
+
 // // population
 // import { createClient } from '@supabase/supabase-js'
 // import 'react-native-url-polyfill/auto' // nếu bạn dùng React Native CLI

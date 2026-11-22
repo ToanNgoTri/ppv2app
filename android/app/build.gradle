@@ -120,9 +120,9 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Ký bằng khoá của Đơn vị số (lawmachine.keystore) — SHA-1 này và
+            // SHA-1 debug.keystore đã đăng ký OAuth Android cho Google Sign-In.
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
