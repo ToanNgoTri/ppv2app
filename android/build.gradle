@@ -19,3 +19,11 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// Bản đồ Vietmap (@vietmap/vietmap-gl-react-native) lấy thư viện native từ JitPack
+// (com.github.vietmap-company:maps-sdk-android...).
+allprojects {
+    repositories {
+        maven { url "https://jitpack.io" }
+    }
+}

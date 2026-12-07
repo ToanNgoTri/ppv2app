@@ -29,3 +29,7 @@ export const GOOGLE_WEB_CLIENT_ID = '';
 //   auth: { storage: AsyncStorage },
 // });
 // export { supabase }
+// Khoá Vietmap (màn Bản đồ) — dùng chung khoá với ppv2bat. Đăng ký tại
+// https://maps.vietmap.vn → API key. Khoá nằm trong app (đường dẫn kiểu bản đồ
+// cần nó) — giới hạn khoá trên trang quản trị Vietmap nếu được.
+export const VIETMAP_KEY = '2cf7596e78a94d90a04450581dbce94c243ce6d929b3d044';
